@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Senin İçin ❤️</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #050507;
+            color: #f4f4f5;
+        }
+        /* Kalp tuvali etrafında yumuşak pembe parlama */
+        .canvas-glow {
+            box-shadow: 0 0 70px -15px rgba(244, 114, 182, 0.32), 0 0 25px -5px rgba(0, 0, 0, 0.9);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 bg-[#050507] selection:bg-pink-500 selection:text-white">
+
+    <!-- Ana Ortalanmış Tuval Alanı -->
+    <main class="w-full max-w-[660px] flex flex-col items-center justify-center">
+        
+        <!-- Sadeleştirilmiş Pencere Çerçevesi -->
+        <div class="w-full rounded-3xl overflow-hidden border border-pink-500/20 bg-black canvas-glow">
+            <!-- İnce İlerleme Çubuğu -->
+            <div class="w-full h-1 bg-zinc-950 overflow-hidden">
+                <div id="progressBar" class="h-full bg-gradient-to-r from-pink-500 via-rose-400 to-fuchsia-300 transition-all duration-75" style="width: 0%"></div>
+            </div>
+
+            <!-- 700x700 Kalp Tuvali -->
+            <div class="relative w-full aspect-square bg-black flex items-center justify-center">
+                <canvas id="turtleCanvas" width="700" height="700" class="w-full h-full block"></canvas>
+            </div>
+        </div>
+
+        <!-- Minimal Alt Kontrol Çubuğu -->
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <button id="btnRestart" class="px-5 py-2.5 rounded-full bg-pink-600/90 hover:bg-pink-500 active:scale-95 text-white font-medium text-xs sm:text-sm transition flex items-center gap-2 shadow-lg shadow-pink-600/25">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                Tekrar Çiz
+            </button>
+
+            <button id="btnInstant" class="px-4 py-2.5 rounded-full bg-zinc-900/90 hover:bg-zinc-800 active:scale-95 text-pink-200 font-medium text-xs sm:text-sm transition border border-zinc-800">
+                Tamamla
+            </button>
+
+            <button id="btnDownload" class="px-4 py-2.5 rounded-full bg-zinc-900/90 hover:bg-zinc-800 active:scale-95 text-zinc-300 font-medium text-xs sm:text-sm transition border border-zinc-800 flex items-center gap-1.5" title="Görseli Kaydet">
+                <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                Kaydet
+            </button>
+        </div>
+    </main>
+
+    <!-- Animasyon Scripti -->
+    <script>
+        const canvas = document.getElementById('turtleCanvas');
+        const ctx = canvas.getContext('2d');
+        const progressBar = document.getElementById('progressBar');
+        const btnRestart = document.getElementById('btnRestart');
+        const btnInstant = document.getElementById('btnInstant');
+        const btnDownload = document.getElementById('btnDownload');
+
+        const PHASE1_TOTAL = 10000;
+        const PHASE2_TOTAL = 3500;
+        const TOTAL_STROKES = PHASE1_TOTAL + PHASE2_TOTAL;
+        const CENTER_X = 350;
+        const CENTER_Y = 350;
+
+        let currentPhase = 1;
+        let phaseIndex = 0;
+        let totalDrawn = 0;
+        let animationFrameId = null;
+
+        function uniform(min, max) {
+            return min + Math.random() * (max - min);
+        }
+
+        function heart(a, scale) {
+            const x = 16 * Math.pow(Math.sin(a), 3) * scale;
+            const y = (
+                13 * Math.cos(a) -
+                5 * Math.cos(2 * a) -
+                2 * Math.cos(3 * a) -
+                Math.cos(4 * a)
+            ) * scale;
+            return { x, y };
+        }
+
+        function drawTurtleStroke(x1, y1, x2, y2, rFloat, gFloat, bFloat, width) {
+            const r = Math.round(rFloat * 255);
+            const g = Math.round(gFloat * 255);
+            const b = Math.round(bFloat * 255);
+
+            ctx.beginPath();
+            ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+            ctx.lineWidth = width;
+            ctx.lineCap = 'round';
+            ctx.moveTo(CENTER_X + x1, CENTER_Y - y1);
+            ctx.lineTo(CENTER_X + x2, CENTER_Y - y2);
+            ctx.stroke();
+        }
+
+        function stepPhase1() {
+            const a = uniform(0, 2 * Math.PI);
+            const sc = uniform(0.5, 15.5);
+            const { x, y } = heart(a, sc);
+
+            const ang = Math.atan2(y, x) + uniform(-0.5, 0.5);
+            const length = uniform(4, 14);
+
+            drawTurtleStroke(
+                x, y,
+                x + length * Math.cos(ang),
+                y + length * Math.sin(ang),
+                1.0, uniform(0.25, 0.55), uniform(0.65, 0.85),
+                uniform(0.5, 1.2)
+            );
+        }
+
+        function stepPhase2() {
+            const a = uniform(0, 2 * Math.PI);
+            const { x, y } = heart(a, 16.0);
+
+            const ang = Math.atan2(y, x) + uniform(-0.35, 0.35);
+            const length = uniform(10, 32);
+
+            drawTurtleStroke(
+                x + uniform(-2, 2),
+                y + uniform(-2, 2),
+                x + length * Math.cos(ang),
+                y + length * Math.sin(ang),
+                1.0, uniform(0.45, 0.75), uniform(0.75, 0.95),
+                uniform(0.4, 0.9)
+            );
+        }
+
+        function updateProgress() {
+            const pct = Math.min(100, (totalDrawn / TOTAL_STROKES) * 100);
+            progressBar.style.width = `${pct}%`;
+        }
+
+        function animateTurtle() {
+            if (currentPhase === 3) return;
+
+            if (currentPhase === 1) {
+                // Daha yavaş ve zarif dolum hızı (kare başına 25 çizgi)
+                for (let k = 0; k < 25 && phaseIndex < PHASE1_TOTAL; k++) {
+                    stepPhase1();
+                    phaseIndex++;
+                    totalDrawn++;
+                }
+                if (phaseIndex >= PHASE1_TOTAL) {
+                    currentPhase = 2;
+                    phaseIndex = 0;
+                }
+            } else if (currentPhase === 2) {
+                // Dış parlama çizgileri de yavaş ve akıcı (kare başına 20 çizgi)
+                for (let k = 0; k < 20 && phaseIndex < PHASE2_TOTAL; k++) {
+                    stepPhase2();
+                    phaseIndex++;
+                    totalDrawn++;
+                }
+                if (phaseIndex >= PHASE2_TOTAL) {
+                    currentPhase = 3;
+                }
+            }
+
+            updateProgress();
+
+            if (currentPhase !== 3) {
+                animationFrameId = requestAnimationFrame(animateTurtle);
+            }
+        }
+
+        function startNewDrawing() {
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            currentPhase = 1;
+            phaseIndex = 0;
+            totalDrawn = 0;
+            updateProgress();
+            animationFrameId = requestAnimationFrame(animateTurtle);
+        }
+
+        function finishInstantly() {
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            while (currentPhase === 1 && phaseIndex < PHASE1_TOTAL) {
+                stepPhase1();
+                phaseIndex++;
+                totalDrawn++;
+            }
+            if (currentPhase === 1) {
+                currentPhase = 2;
+                phaseIndex = 0;
+            }
+            while (currentPhase === 2 && phaseIndex < PHASE2_TOTAL) {
+                stepPhase2();
+                phaseIndex++;
+                totalDrawn++;
+            }
+            currentPhase = 3;
+            updateProgress();
+        }
+
+        btnRestart.addEventListener('click', startNewDrawing);
+        btnInstant.addEventListener('click', finishInstantly);
+
+        btnDownload.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = 'kalp.png';
+            link.href = canvas.toDataURL('image/png');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        window.onload = function () {
+            startNewDrawing();
+        };
+    </script>
+</body>
+</html>
